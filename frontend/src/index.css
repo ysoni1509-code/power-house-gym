@@ -1,0 +1,32 @@
+body { margin: 0; font-family: system-ui, sans-serif; color: #f1f1f5; min-height: 100vh;
+ background: radial-gradient(circle at 20% 0%, #1f1f2e 0%, #0a0a0f 45%, #000 100%) fixed; }
+.chat { display: flex; flex-direction: column; height: calc(100dvh - 200px); min-height: 320px; }
+.chat-box { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.chat-box > :first-child { margin-top: auto; }
+.bubble { max-width: 80%; padding: 9px 13px; border-radius: 14px; white-space: pre-wrap; }
+.bubble.me { align-self: flex-end; background: linear-gradient(135deg, #a855f7, #6d28d9); }
+.bubble.ai { align-self: flex-start; background: rgba(255,255,255,.1); }
+.confirm { align-self: stretch; background: rgba(251, 191, 36, .12); border: 1px solid #f59e0b; border-radius: 12px; padding: 12px; }
+.chat-form { display: flex; gap: 8px; align-items: flex-end; }
+.chat-form textarea.search {
+  flex: 1; resize: none; max-height: 140px; overflow-y: auto;
+  font: inherit; line-height: 1.4; padding: 10px 12px; margin-bottom: 0;
+  color: #fff; background: rgba(255,255,255,.08);
+  border: 1px solid rgba(255,255,255,.2); border-radius: 10px; outline: none;
+}
+.chat-form button { align-self: stretch; }
+.chat-form .search { margin-bottom: 0; flex: 1; }
+.chat-form button { padding: 0 18px; border-radius: 10px; border: none; color: #fff; cursor: pointer; background: linear-gradient(135deg, #a855f7, #6d28d9); }
+.search.bad { border-color: #ff4d4d; box-shadow: 0 0 0 1px #ff4d4d; }
+.field-label { font-size: 12px; opacity: 0.8; margin: 8px 0 2px; }
+input[type="date"] { color-scheme: dark; }
+.hero { position: relative; height: 220px; border-radius: 18px; overflow: hidden; margin: 16px 0 20px; }
+.hero-track { display: flex; width: max-content; height: 100%; animation: hero-slide 30s linear infinite; }
+.hero-track img { height: 100%; width: 340px; object-fit: cover; margin-right: 8px; }
+.hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10,10,30,0.35), rgba(10,10,30,0.8)); }
+.hero-text { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.hero-text h1 { margin: 0; font-size: clamp(26px, 6vw, 44px); letter-spacing: 3px; color: #fff; text-shadow: 0 2px 14px rgba(0,0,0,0.7); }
+.hero-text p { margin: 6px 0 0; color: #f0c6ff; letter-spacing: 2px; }
+@keyframes hero-slide { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.grid { margin-top: 30px !important;}
+.top-btns { width: 100%; display: flex; justify-content: space-between; }

@@ -1,0 +1,150 @@
+ #server.py: FastAPI backend (REST endpoints + AI chat) for the Power House Gym app
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+from fastapi.middleware.cors import CORSMiddleware
+import db
+import agent
+import auth
+
+app = FastAPI(title="Power House Gym")
+
+PUBLIC = ("/auth/login", "/auth/recover", "/auth/admin-reset", "/docs", "/openapi.json")
+
+# Every request except login and docs needs a valid token
+@app.middleware("http")
+async def require_login(request: Request, call_next):
+    if request.method == "OPTIONS" or request.url.path.startswith(PUBLIC):
+        return await call_next(request)
+    header = request.headers.get("Authorization", "")
+    if not (header.startswith("Bearer ") and auth.token_ok(header[7:])):
+        return JSONResponse({"detail": "Login zaruri he."}, status_code=401)
+    return await call_next(request)
+
+# Allow the React dev server to call this API (update origins when deploying)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+#request bodies, validated by pydantic
+class NewMember(BaseModel):
+    name: str
+    phone: str
+    birthday: str
+    plan_months: int
+    start_date: str
+
+class Renew(BaseModel):
+    name: str
+    months: int
+    start_date: str
+
+class Edit(BaseModel):
+    field: str
+    value: str
+
+class Plan(BaseModel):
+    months: int
+
+class Chat(BaseModel):
+    message: str
+
+class Confirm(BaseModel):
+    yes: bool
+
+class LoginIn(BaseModel):
+    identifier: str
+    password: str
+
+class PasswordChange(BaseModel):
+    old_password: str
+    new_password: str
+
+class RecoverIn(BaseModel):
+    code: str
+    new_password: str
+
+class AdminResetIn(BaseModel):
+    key: str
+    new_password: str
+
+class PasswordOnly(BaseModel):
+    password: str
+
+@app.get("/counts")
+def counts():
+    return {s: db.count_members(s) for s in ["total", "active", "inactive"]}
+
+@app.get("/members")
+def members(status: str = "total"):
+    return db.list_members(status)
+
+@app.get("/members/search")
+def search(q: str):
+    return db.find_member(q)
+
+@app.get("/members/expiring")
+def expiring(days: int = 7):
+    return db.expiring_soon(days)
+
+@app.get("/members/birthdays")
+def birthdays(days: int = 7):
+    return db.birthdays_soon(days)
+
+def done(result):
+    ok = ["ho gaya", "ho gya", "kar diya", "add ho", "delete ho", "renew ho", "hata diya", "badal"]
+    text = str(result).lower()
+    if not any(w in text for w in ok):
+        raise HTTPException(status_code=400, detail=result)
+    return {"message": result}
+
+@app.post("/members")
+def add(m: NewMember):
+    return done(db.add_member(m.name, m.phone, m.birthday, m.plan_months, m.start_date))
+
+@app.post("/members/{phone}/renew")
+def renew(phone: str, r: Renew):
+    return done(db.renew_member(r.name, phone, r.months, r.start_date))
+
+@app.put("/members/{phone}")
+def edit(phone: str, e: Edit):
+    return done(db.update_member(phone, e.field, e.value))
+
+@app.put("/members/{phone}/plan")
+def plan(phone: str, p: Plan):
+    return done(db.change_plan(phone, p.months))
+
+@app.delete("/members/{phone}")
+def remove(phone: str):
+    return done(db.delete_member(phone))
+
+@app.post("/chat")
+def chat(c: Chat):
+    return agent.chat_web(c.message)
+
+@app.post("/chat/confirm")
+def chat_confirm(c: Confirm):
+    return agent.confirm_web(c.yes)
+
+@app.post("/auth/login")
+def login(l: LoginIn):
+    return auth.login(l.identifier, l.password)
+
+@app.post("/auth/change-password")
+def change_password(p: PasswordChange):
+    return auth.change_password(p.old_password, p.new_password)
+
+@app.post("/auth/recover")
+def recover(r: RecoverIn):
+    return auth.recover(r.code, r.new_password)
+
+@app.post("/auth/admin-reset")
+def admin_reset(a: AdminResetIn):
+    return auth.admin_reset(a.key, a.new_password)
+
+@app.post("/auth/new-recovery-code")
+def new_recovery_code(p: PasswordOnly):
+    return auth.new_recovery_code(p.password)
