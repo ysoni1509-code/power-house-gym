@@ -6,8 +6,13 @@ from fastapi.middleware.cors import CORSMiddleware
 import db
 import agent
 import auth
+from backup import make_backup
 
 app = FastAPI(title="Power House Gym")
+
+@app.on_event("startup")
+def startup_backup():
+    make_backup()
 
 PUBLIC = ("/auth/login", "/auth/recover", "/auth/admin-reset", "/docs", "/openapi.json")
 
@@ -119,6 +124,7 @@ def plan(phone: str, p: Plan):
 
 @app.delete("/members/{phone}")
 def remove(phone: str):
+    make_backup("before-delete")
     return done(db.delete_member(phone))
 
 @app.post("/chat")

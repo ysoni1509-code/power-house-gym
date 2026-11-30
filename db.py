@@ -3,6 +3,7 @@ import sqlite3,threading
 from datetime import datetime, date, timedelta
 from dateutil.relativedelta import relativedelta
 from validation import parse_date,check
+from backup import make_backup
 
 DB_PATH = os.path.join(os.path.dirname(__file__), "gym.db")
 conn = sqlite3.connect(DB_PATH, check_same_thread=False)
@@ -152,6 +153,7 @@ def renew_member(name, phone, months, start_date):
     return f"{row[0]} ka renewal ho gya, {start} se {end} tak."
 
 def delete_member(phone):
+    make_backup("before-delete")
     cur.execute("DELETE FROM members WHERE phone = ?", (phone,))
     conn.commit()
     if cur.rowcount == 0:
