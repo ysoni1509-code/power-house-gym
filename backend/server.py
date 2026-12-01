@@ -1,4 +1,5 @@
  #server.py: FastAPI backend (REST endpoints + AI chat) for the Power House Gym app
+import os
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -8,13 +9,23 @@ import agent
 import auth
 from backup import make_backup
 
-app = FastAPI(title="Power House Gym")
+IS_PROD = os.getenv("APP_ENV") == "production"
+
+ORIGINS = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "").split(",") if o.strip()]
+ORIGINS += ["http://localhost:5173", "http://127.0.0.1:5173"]
+
+app = FastAPI(
+    title="Power House Gym",
+    docs_url=None if IS_PROD else "/docs",
+    redoc_url=None,
+    openapi_url=None if IS_PROD else "/openapi.json",
+)
 
 @app.on_event("startup")
 def startup_backup():
     make_backup()
 
-PUBLIC = ("/auth/login", "/auth/recover", "/auth/admin-reset", "/docs", "/openapi.json")
+PUBLIC = ("/auth/login", "/auth/recover", "/auth/admin-reset", "/docs", "/openapi.json", "/health")
 
 # Every request except login and docs needs a valid token
 @app.middleware("http")
@@ -29,10 +40,14 @@ async def require_login(request: Request, call_next):
 # Allow the React dev server to call this API (update origins when deploying)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=ORIGINS,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.get("/health")
+def health():
+    return {"ok": True}
 
 #request bodies, validated by pydantic
 class NewMember(BaseModel):
