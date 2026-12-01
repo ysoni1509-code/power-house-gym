@@ -41,11 +41,15 @@ class NewMember(BaseModel):
     birthday: str
     plan_months: int
     start_date: str
+    total_amount: int = 0
+    due_amount: int = 0
 
 class Renew(BaseModel):
     name: str
     months: int
     start_date: str
+    total_amount: int = 0
+    due_amount: int = 0
 
 class Edit(BaseModel):
     field: str
@@ -53,6 +57,10 @@ class Edit(BaseModel):
 
 class Plan(BaseModel):
     months: int
+
+class Payment(BaseModel):
+    total: int
+    due: int
 
 class Chat(BaseModel):
     message: str
@@ -99,6 +107,21 @@ def expiring(days: int = 7):
 def birthdays(days: int = 7):
     return db.birthdays_soon(days)
 
+@app.get("/members/dues")
+def dues():
+    return db.due_members()
+
+@app.get("/members/{phone}")
+def member_detail(phone: str):
+    m = db.get_member(phone)
+    if m is None:
+        raise HTTPException(status_code=404, detail="Member nhi mila")
+    return m
+
+@app.put("/members/{phone}/payment")
+def payment(phone: str, p: Payment):
+    return done(db.set_payment(phone, p.total, p.due))
+
 def done(result):
     ok = ["ho gaya", "ho gya", "kar diya", "add ho", "delete ho", "renew ho", "hata diya", "badal"]
     text = str(result).lower()
@@ -108,11 +131,21 @@ def done(result):
 
 @app.post("/members")
 def add(m: NewMember):
-    return done(db.add_member(m.name, m.phone, m.birthday, m.plan_months, m.start_date))
+    err = db.check_payment(m.total_amount, m.due_amount)
+    if err:
+        raise HTTPException(status_code=400, detail=err)
+    res = done(db.add_member(m.name, m.phone, m.birthday, m.plan_months, m.start_date))
+    db.set_payment(m.phone, m.total_amount, m.due_amount)
+    return res
 
 @app.post("/members/{phone}/renew")
 def renew(phone: str, r: Renew):
-    return done(db.renew_member(r.name, phone, r.months, r.start_date))
+    err = db.check_payment(r.total_amount, r.due_amount)
+    if err:
+        raise HTTPException(status_code=400, detail=err)
+    res = done(db.renew_member(r.name, phone, r.months, r.start_date))
+    db.set_payment(phone, r.total_amount, r.due_amount)
+    return res
 
 @app.put("/members/{phone}")
 def edit(phone: str, e: Edit):

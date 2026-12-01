@@ -5,7 +5,8 @@ import re
 from datetime import datetime, date, timedelta
 from dotenv import load_dotenv
 from groq import Groq, BadRequestError
-from db import(count_members,list_members,expiring_soon,birthdays_soon,find_member,add_member,renew_member,delete_member,update_member,change_plan)
+from db import(count_members,list_members,expiring_soon,birthdays_soon,find_member,add_member,renew_member,
+               delete_member,update_member,change_plan,add_member_paid,renew_member_paid,set_payment,due_members)
 
 load_dotenv()
 
@@ -31,17 +32,21 @@ tools = [
     tool("birthdays_soon", "Jinka birthday agle kuch din mein he.", DAYS, []),
     tool("find_member", "Naam ya phone se member dhundhta he, status (active/inactive) ke saath.",
          {"query": {"type": "string", "description": "naam ya phone number"}}, ["query"]),
-    tool("add_member", "Naya member add karta he. end_date khud nikalta he.",
+    tool("add_member", "Naya member add karta he. end_date khud nikalta he. total_amount aur due_amount zaroor puchna.",
          {"name": {"type": "string"}, "phone": {"type": "string"},
           "birthday": {"type": "string", "description": "YYYY-MM-DD"},
           "plan_months": {"type": "integer"},
-          "start_date": {"type": "string", "description": "YYYY-MM-DD"}},
-         ["name", "phone", "birthday", "plan_months", "start_date"]),
-    tool("renew_member", "Purane member ki membership renew karta he.",
+          "start_date": {"type": "string", "description": "YYYY-MM-DD"},
+          "total_amount": {"type": "integer", "description": "plan ki total fees, rupaye me"},
+          "due_amount": {"type": "integer", "description": "abhi baaki rupaye, poora diya ho to 0"}},
+         ["name", "phone", "birthday", "plan_months", "start_date", "total_amount", "due_amount"]),
+    tool("renew_member", "Purane member ki membership renew karta he. total_amount aur due_amount zaroor puchna.",
          {"name": {"type": "string"}, "phone": {"type": "string"},
           "months": {"type": "integer"},
-          "start_date": {"type": "string", "description": "YYYY-MM-DD"}},
-         ["name", "phone", "months", "start_date"]),
+          "start_date": {"type": "string", "description": "YYYY-MM-DD"},
+          "total_amount": {"type": "integer", "description": "plan ki total fees, rupaye me"},
+          "due_amount": {"type": "integer", "description": "abhi baaki rupaye, poora diya ho to 0"}},
+         ["name", "phone", "months", "start_date", "total_amount", "due_amount"]),
     tool("update_member", "Member ki ek detail (name, phone, birthday, start_date, end_date) sahi karta he. phone = member ka PURANA phone number.",
          {"phone": {"type": "string"},
           "field": {"type": "string", "enum": ["name", "phone", "birthday", "start_date", "end_date"]},
@@ -49,15 +54,22 @@ tools = [
          ["phone", "field", "value"]),
     tool("change_plan", "Member ka plan kitne mahine ka he wo badalta he, end_date khud badal jaati he.",
          {"phone": {"type": "string"}, "months": {"type": "integer"}},
-         ["phone", "months"])
+         ["phone", "months"]),
+    tool("due_members", "Jin members ka payment baaki (due) he unki list deta he.", {}, []),
+    tool("update_payment", "Member ka total aur due payment update karta he. Total aur due dono puchna. Due 0 ho to member due list se hat jaata he.",
+         {"phone": {"type": "string"},
+          "total_amount": {"type": "integer"},
+          "due_amount": {"type": "integer"}},
+         ["phone", "total_amount", "due_amount"])
 ]
 
 available = {
     "count_members": count_members, "list_members": list_members,
     "expiring_soon": expiring_soon, "birthdays_soon": birthdays_soon,
-    "find_member": find_member, "add_member": add_member,
-    "renew_member": renew_member, "update_member": update_member,
-    "change_plan": change_plan
+    "find_member": find_member, "add_member": add_member_paid,
+    "renew_member": renew_member_paid, "update_member": update_member,
+    "change_plan": change_plan, "due_members": due_members,
+    "update_payment": lambda phone, total_amount, due_amount: set_payment(phone, total_amount, due_amount),
 }
 
 # systm prompt 
@@ -94,13 +106,15 @@ Rules:
     Do NOT add "anything else?", "koi aur madad chahiye?" or any extra offer or summary.
 12. Always reply in the same language the owner writes in. If the owner writes in English, reply in English. If the owner writes in Hinglish (Hindi in English letters), reply in Hinglish.
      If the owner writes in Hindi in Devanagari script, reply in Devanagari Hindi. Keep member names, phone numbers and dates exactly as they appear in the data; never translate them.
- 12. When you show a date to the owner, write it as DD-MM-YYYY. But when you call a tool, always pass dates as YYYY-MM-DD."""
+ 12. When you show a date to the owner, write it as DD-MM-YYYY. But when you call a tool, always pass dates as YYYY-MM-DD.
+ 13. Member add ya renew karte time, aur payment update karte time hamesha do cheez puchna: Total payment aur Due payment (rupaye). Dono mile bina tool mat chalana.
+     Due 0 ho to member ka payment poora he."""
 
 # conversation memory
 history = [{"role": "system", "content": system_prompt}]     # function ke BAHAR, ek baar
 
 # guardrail: these tools change data, so the owner must confirmfirst(checked in code, not by the ai)
-DANGEROUS = ["add_member", "renew_member", "update_member", "change_plan",]
+DANGEROUS = ["add_member", "renew_member", "update_member", "change_plan", "update_payment"]
 
 # asks the owner for yes/no 
 def confirm_in_code(name, args):

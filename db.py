@@ -39,6 +39,14 @@ if "plan_months" not in columns:
     cur.execute("ALTER TABLE members ADD COLUMN plan_months INTEGER")
     conn.commit()
 
+# Payment columns (total aur due), purane database me ek bar jud jaayenge
+columns = [c[1] for c in cur.execute("PRAGMA table_info(members)").fetchall()]
+if "total_amount" not in columns:
+    cur.execute("ALTER TABLE members ADD COLUMN total_amount INTEGER DEFAULT 0")
+if "due_amount" not in columns:
+    cur.execute("ALTER TABLE members ADD COLUMN due_amount INTEGER DEFAULT 0")
+conn.commit()
+
 def add_member(name, phone, birthday, plan_months, start_date): 
     err = check(name=name, phone=phone, birthday=birthday, plan_months=plan_months, start_date=start_date)
     if err:
@@ -245,4 +253,77 @@ def expiring_soon(days=7):
 def birthdays_soon(days=7):
     return rows_to_dicts(get_birthdays_soon(days))
 
+def check_payment(total, due):
+    if total < 0 or due < 0:
+        return "Payment 0 se kam nahi ho sakta."
+    if due > total:
+        return "Due, total se zyada nahi ho sakta."
+    return None
+
+
+def set_payment(phone, total, due):
+    err = check_payment(total, due)
+    if err:
+        return err
+    cur.execute("SELECT name FROM members WHERE phone = ?", (phone,))
+    row = cur.fetchone()
+    if row is None:
+        return f"{phone} number ka koi member nhi mila"
+    cur.execute(
+        "UPDATE members SET total_amount = ?, due_amount = ? WHERE phone = ?",
+        (total, due, phone),
+    )
+    conn.commit()
+    if due == 0:
+        return f"{row[0]} ka payment poora ho gya, koi due nhi."
+    return f"{row[0]} ka payment update ho gya. Total {total}, due {due}."
+
+
+def due_members():
+    cur.execute(
+        "SELECT name, phone, total_amount, due_amount FROM members "
+        "WHERE due_amount > 0 ORDER BY due_amount DESC"
+    )
+    return [
+        {"name": r[0], "phone": r[1], "total": r[2], "due": r[3]}
+        for r in cur.fetchall()
+    ]
+
+def add_member_paid(name, phone, birthday, plan_months, start_date,
+                    total_amount=0, due_amount=0):
+    err = check_payment(total_amount, due_amount)
+    if err:
+        return err
+    existed = cur.execute("SELECT 1 FROM members WHERE phone = ?", (phone,)).fetchone()
+    result = add_member(name, phone, birthday, plan_months, start_date)
+    exists_now = cur.execute("SELECT 1 FROM members WHERE phone = ?", (phone,)).fetchone()
+    if not existed and exists_now:
+        set_payment(phone, total_amount, due_amount)
+    return result
+
+
+def renew_member_paid(name, phone, months, start_date,
+                      total_amount=0, due_amount=0):
+    err = check_payment(total_amount, due_amount)
+    if err:
+        return err
+    result = renew_member(name, phone, months, start_date)
+    if "renewal ho gya" in str(result):
+        set_payment(phone, total_amount, due_amount)
+    return result
+
+def get_member(phone):
+    cur.execute(
+        "SELECT name, phone, birthday, start_date, end_date, plan_months, "
+        "total_amount, due_amount FROM members WHERE phone = ?",
+        (phone,),
+    )
+    r = cur.fetchone()
+    if r is None:
+        return None
+    return {
+        "name": r[0], "phone": r[1], "birthday": r[2],
+        "start_date": r[3], "end_date": r[4], "plan_months": r[5],
+        "total": r[6] or 0, "due": r[7] or 0,
+    }
 
