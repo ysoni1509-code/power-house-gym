@@ -1,5 +1,6 @@
  #server.py: FastAPI backend (REST endpoints + AI chat) for the Power House Gym app
 import os
+import time
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -8,6 +9,7 @@ import db
 import agent
 import auth
 from backup import make_backup
+from seed_demo import seed_demo
 
 IS_PROD = os.getenv("APP_ENV") == "production"
 
@@ -24,6 +26,10 @@ app = FastAPI(
 @app.on_event("startup")
 def startup_backup():
     make_backup()
+
+@app.on_event("startup")
+def startup_seed():
+    seed_demo()
 
 PUBLIC = ("/auth/login", "/auth/recover", "/auth/admin-reset", "/docs", "/openapi.json", "/health")
 
@@ -177,7 +183,10 @@ def remove(phone: str):
 
 @app.post("/chat")
 def chat(c: Chat):
-    return agent.chat_web(c.message)
+    t0 = time.perf_counter()
+    out = agent.chat_web(c.message)
+    print(f"[chat] {time.perf_counter() - t0:.1f} sec")
+    return out
 
 @app.post("/chat/confirm")
 def chat_confirm(c: Confirm):
