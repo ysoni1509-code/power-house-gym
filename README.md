@@ -33,13 +33,13 @@ Type in plain Hindi, English or a mix, for example *"add new member Rahul"* or *
 - answers counts and lists from real database queries,
 - replies in the language the owner used, with dates in DD-MM-YYYY.
 
-| Login | Members |
+| Login | Member details |
 |---|---|
-| ![Login](screenshots/1-login.png) | ![Members](screenshots/3-members.png) |
+| ![Login](screenshots/1-login.png) | ![Details](screenshots/3-details.png) |
 
-| Due payments | AI assistant |
+| Add member | AI assistant |
 |---|---|
-| ![Dues](screenshots/4-due.png) | ![AI](screenshots/5-ai.png) |
+| ![Add member](screenshots/4-add-member.png) | ![AI](screenshots/5-ai.png) |
 
 ### Security and reliability
 - Owner login with **JWT**, hashed password, token versioning, lockout after repeated failed attempts and a one-time recovery code.
