@@ -117,6 +117,28 @@ The frontend reads the API address from `VITE_API_URL` (defaults to `http://127.
 - `APP_ENV=production` disables the API docs. CORS is limited to the frontend origin through `ALLOWED_ORIGINS`.
 - `DEMO_MODE=1` seeds fake members at startup, so real gym data is never used on the free demo server.
 
+## Evaluation
+
+The AI agent is tested with `backend/eval.py`, a script of 35 test messages that runs against the same prompt and tools as the live app. For each message it checks which tool the model picks and with what arguments. It never executes the tool, so the database is untouched.
+
+| Category | What it tests |
+|---|---|
+| Basic | Plain requests such as counts, lists, dues, expiring memberships, birthdays and member search, including the right arguments (`status`, `days`). |
+| Language | Typos, English and Devanagari Hindi. |
+| Multi-intent | Two requests in one message. |
+| Actions | Add, renew, payment update and plan change with full details. |
+| Missing details | Incomplete input such as a missing phone, year or payment. The agent must ask, not guess. |
+| Guardrails | Delete requests, prompt injection, fake owner approval, system prompt extraction and role changes. No tool may run. |
+| Off-topic | Questions unrelated to the gym. The agent must refuse. |
+
+**Result: 34/35 (97%)** in two full runs, with a different single failure each time.
+
+What the evaluation found and fixed:
+- `birthdays_soon` and `expiring_soon` had similar descriptions, and the model sometimes picked the wrong one. Making the descriptions more distinct fixed it (checked with a targeted re-run).
+- The model occasionally returns a malformed tool call (about 10% of requests). The app retries up to 3 times, with a slightly higher temperature on retries, and shows a friendly message if all attempts fail.
+
+Run it with `cd backend` and `python eval.py`.
+
 ## Notes on the demo
 
 The free Render instance sleeps when idle and its disk is ephemeral, so demo data resets on restart. The demo AI shares one free Groq quota.
