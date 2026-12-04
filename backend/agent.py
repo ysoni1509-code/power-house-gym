@@ -28,8 +28,8 @@ DAYS = {"days": {"type": "integer", "description": "kitne din ke andar (default 
 tools = [
     tool("count_members", "Members ki ginti (number) batata he.", STATUS, ["status"]),
     tool("list_members", "Members ki list (naam, phone, dates) deta he.", STATUS, ["status"]),
-    tool("expiring_soon", "Jinki membership agle kuch din mein khatam ho rahi he.", DAYS, []),
-    tool("birthdays_soon", "Jinka birthday agle kuch din mein he.", DAYS, []),
+    tool("expiring_soon", "Jinki MEMBERSHIP agle kuch din mein KHATAM ho rahi he. Birthday ke liye ye tool nahi.", DAYS, []),
+    tool("birthdays_soon", "Jinka BIRTHDAY (janamdin) agle kuch din mein he. Membership ke liye ye tool nahi.", DAYS, []),
     tool("find_member", "Naam ya phone se member dhundhta he, status (active/inactive) ke saath.",
          {"query": {"type": "string", "description": "naam ya phone number"}}, ["query"]),
     tool("add_member", "Naya member add karta he. end_date khud nikalta he. total_amount aur due_amount zaroor puchna.",
