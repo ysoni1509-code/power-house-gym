@@ -1,6 +1,6 @@
 .env
 *.db
-_pycache_/
+__pycache__/
 *.pyc
 node_modules/
 backups/

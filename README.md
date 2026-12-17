@@ -74,7 +74,7 @@ The assistant is a **tool-calling agent**, not a chatbot that only talks. Becaus
 | AI | Groq API, LLM tool calling (function calling), system prompt design, human-in-the-loop confirmation |
 | Frontend | React with Vite, hooks, context API, `fetch` wrapper that attaches the token, i18n text dictionary |
 | Deployment | Render (API), Vercel (static frontend), UptimeRobot (keep-alive ping), environment-based config |
-| Tooling | Git and GitHub, `.gitignore` for secrets and data, `.env` files, REST API design |
+| Tooling | Git and GitHub, Docker, `.gitignore` for secrets and data, `.env` files, REST API design |
 
 ## Architecture
 
@@ -85,7 +85,7 @@ React (Vercel)  --HTTPS-->  FastAPI (Render)  -->  SQLite
 ```
 
 ```
-backend/    FastAPI app: server.py, agent.py, db.py, auth.py, backup.py, validation.py, seed_demo.py
+backend/    FastAPI app: server.py, agent.py, db.py, auth.py, backup.py, validation.py, seed_demo.py, "backend/Dockerfile: container image for the API".
 frontend/   React + Vite app
 ```
 
@@ -111,6 +111,23 @@ npm run dev
 
 The frontend reads the API address from `VITE_API_URL` (defaults to `http://127.0.0.1:8000`).
 
+## Run with Docker
+
+1. Create `backend/.env` (see `.env.example`). Write each line as `NAME=value`, with no spaces and no quotes.
+2. Build and run:
+   ```bash
+   cd backend
+   docker build -t power-house-gym-backend .
+   docker run --name gym -p 8000:8000 --env-file .env power-house-gym-backend
+   ```
+3. In a second terminal, create the owner account:
+   ```bash
+   docker exec -it gym python owner.py
+   ```
+4. Open http://localhost:8000/docs (API docs are hidden only when `APP_ENV=production`).
+
+The `.env` file and the database are not copied into the image. On first start, demo data is created from `seed_demo.py`.
+
 ## Deployment notes
 
 - Secrets live only in environment variables; `.env` and the database are git-ignored.
@@ -131,7 +148,7 @@ The AI agent is tested with `backend/eval.py`, a script of 35 test messages that
 | Guardrails | Delete requests, prompt injection, fake owner approval, system prompt extraction and role changes. No tool may run. |
 | Off-topic | Questions unrelated to the gym. The agent must refuse. |
 
-**Result: 34/35 (97%)** in two full runs, with a different single failure each time.
+**Result: 91% to 97% across full runs** (32/35 to 34/35). The failing case changes between runs, because LLM output is not fully deterministic.
 
 What the evaluation found and fixed:
 - `birthdays_soon` and `expiring_soon` had similar descriptions, and the model sometimes picked the wrong one. Making the descriptions more distinct fixed it (checked with a targeted re-run).
