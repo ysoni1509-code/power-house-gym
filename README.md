@@ -113,20 +113,22 @@ The frontend reads the API address from `VITE_API_URL` (defaults to `http://127.
 
 ## Run with Docker
 
-1. Create `backend/.env` (see `.env.example`). Write each line as `NAME=value`, with no spaces and no quotes.
-2. Build and run:
-   ```bash
-   cd backend
-   docker build -t power-house-gym-backend .
-   docker run --name gym -p 8000:8000 --env-file .env power-house-gym-backend
-   ```
-3. In a second terminal, create the owner account:
-   ```bash
-   docker exec -it gym python owner.py
-   ```
-4. Open http://localhost:8000/docs (API docs are hidden only when `APP_ENV=production`).
+Run the whole app (frontend and backend) with one command.
 
-The `.env` file and the database are not copied into the image. On first start, demo data is created from `seed_demo.py`.
+1. Create `backend/.env` from `backend/.env.example` and add your own keys.
+   Write each line as `NAME=value`, with no spaces and no quotes.
+2. From the project root:
+   ```bash
+   docker compose up --build
+   ```
+3. Open http://localhost:3000
+   Demo login: `9000000000` / `Demo@12345`
+
+The AI assistant needs your own `GROQ_API_KEY`. Without it, everything else still works.
+
+Prebuilt images on Docker Hub:
+- `soniyashraj06/power-house-gym-backend`
+- `soniyashraj06/power-house-gym-frontend`
 
 ## Deployment notes
 
